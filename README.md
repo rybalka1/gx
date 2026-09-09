@@ -4,6 +4,12 @@
 
 `gx` is a companion CLI for the pinned `zmx` release. It creates persistent local and SSH user sessions, manages root sessions inside the user namespace, and installs and diagnoses the pinned `zmx` client.
 
+## Terminal-first workflow
+
+gx is designed to preserve an existing terminal workflow, including a Ghostty-based setup. Ghostty remains responsible for tabs, splits, and layout; OpenSSH remains responsible for connection settings and multiplexing; zmx owns persistent processes and sockets.
+
+gx manages only the zmx lifecycle and session entry points. It keeps terminal input and output direct, so remote sessions and sudo prompts behave like ordinary terminal commands. For SSH connections, gx maps `TERM=xterm-ghostty` to `xterm-256color` for compatibility with remote hosts.
+
 ## Install
 
 Prebuilt binaries and SHA256 files are published in [GitHub Releases](https://github.com/rybalka1/gx/releases). Download both the binary for your platform and its adjacent `.sha256` file.
