@@ -1,0 +1,66 @@
+#!/usr/bin/expect -f
+
+if {$argc != 6} {
+    puts stderr "usage: session.exp <unix-user> <password> <uid> <session> <password-required:0|1> <gx-command>"
+    exit 2
+}
+
+set unix_user [lindex $argv 0]
+set password [lindex $argv 1]
+set expected_uid [lindex $argv 2]
+set expected_session [lindex $argv 3]
+set password_required [lindex $argv 4]
+set gx_command [lindex $argv 5]
+set timeout 30
+set nonce "[pid]_[clock clicks]"
+
+spawn -noecho su - $unix_user -c "GX_OFFLINE=1 GX_NO_UPDATE_CHECK=1 $gx_command"
+
+if {$password_required == 1} {
+    expect {
+        -re {(?i)password[^:]*:} {
+            send -- "$password\r"
+        }
+        timeout {
+            puts stderr "password prompt was not displayed for: $gx_command"
+            exit 1
+        }
+        eof {
+            puts stderr "command exited before password prompt: $gx_command"
+            exit 1
+        }
+    }
+}
+
+set prompt_deadline [expr {[clock seconds] + 30}]
+expect {
+    -timeout 1
+    -re {[#$] } {}
+    timeout {
+        if {[clock seconds] >= $prompt_deadline} { error "interactive shell prompt was not displayed" }
+        send -- "\r"
+        exp_continue
+    }
+    eof { error "attach exited before shell prompt" }
+}
+send -- "printf '__GX_READY_${nonce}__:%s:%s\\n' \"\$(id -u)\" \"\$ZMX_SESSION\"\r"
+expect {
+    -exact "__GX_READY_${nonce}__:$expected_uid:$expected_session" {}
+    timeout {
+        puts stderr "session identity was not observed for: $gx_command"
+        exit 1
+    }
+    eof {
+        puts stderr "command exited before session identity check: $gx_command"
+        exit 1
+    }
+}
+
+send -- "\x1c"
+expect {
+    eof {}
+    timeout {
+        puts stderr "zmx client did not detach for: $gx_command"
+        exit 1
+    }
+}

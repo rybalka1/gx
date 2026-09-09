@@ -1,0 +1,61 @@
+#!/usr/bin/expect -f
+# Проверяет labels, command, отказ switch и отмену sudo с настоящим PTY.
+set timeout 30
+set counter 0
+proc start {command} {
+ global spawn_id
+ spawn -noecho su - alice -c "GX_OFFLINE=1 GX_NO_UPDATE_CHECK=1 $command"
+}
+proc check {script} {
+ global spawn_id counter
+ incr counter
+ set nonce "[pid]_[clock clicks]_$counter"
+ send -- "if { $script; }; then printf 'GX_CHECK_%s_OK\\n' '$nonce'; else printf 'GX_CHECK_%s_FAIL\\n' '$nonce'; fi\r"
+ expect {
+  -exact "GX_CHECK_${nonce}_OK" {}
+  -exact "GX_CHECK_${nonce}_FAIL" { error "shell check failed: $script" }
+  timeout { error "shell check timed out: $script" }
+  eof { error "shell exited during check: $script" }
+ }
+}
+proc detach {} {
+ global spawn_id
+ send -- "\x1c"
+ expect {
+ eof {}
+ timeout { error "detach timed out" }
+}
+}
+start {gx attach --labels 'project=gx role=first' labels.direct -- sh -c 'export GX_COMMAND="a quoted argument"; exec bash --noprofile --norc'}
+after 500
+check {test "$ZMX_SESSION" = labels.direct && test "$GX_COMMAND" = 'a quoted argument' && "$HOME/.local/bin/zmx" get labels.direct | grep -q 'role=first'}
+detach
+start {gx attach --labels 'role=updated' labels.direct}
+after 500
+check {test "$GX_COMMAND" = 'a quoted argument' && "$HOME/.local/bin/zmx" get labels.direct | grep -q 'project=gx' && "$HOME/.local/bin/zmx" get labels.direct | grep -q 'role=updated'}
+# Команда новой session получает точные argv; уникальный prompt отделяет switch от source echo.
+send -- {gx attach --labels 'project=switch role=worker' labels.switch -- sh -c 'export GX_COMMAND="another quoted argument"; PS1=$(printf "GX_%s> " SWITCH); export PS1; exec bash --noprofile --norc'}
+send -- "\r"
+expect {
+ -exact "GX_SWITCH> " {}
+ timeout { error "switch command did not run" }
+ eof { error "switch exited" }
+}
+check {test "$ZMX_SESSION" = labels.switch && test "$GX_COMMAND" = 'another quoted argument' && "$HOME/.local/bin/zmx" get labels.switch | grep -q 'role=worker'}
+check {gx attach --labels name=forbidden labels.failed; test "$?" -ne 0 && test "$ZMX_SESSION" = labels.switch}
+detach
+# После сброса sudo credentials отменяется именно новый bootstrap.
+exec su - alice -c {sudo -K}
+start {gx root 40}
+expect {
+ -re {(?i)password[^:]*:} { send -- "\x03" }
+ timeout { error "sudo password prompt missing" }
+ eof { error "sudo exited before prompt" }
+}
+expect {
+ eof {}
+ timeout { error "cancelled sudo did not terminate bootstrap" }
+}
+set sessions [exec su - alice -c {"$HOME/.local/bin/zmx" list --short}]
+if {[lsearch -exact [split $sessions "\n"] z.root.40] >= 0} { error "cancelled root session survived" }
+puts "gx labels/command/sudo cancellation integration: PASS"

@@ -1,0 +1,76 @@
+#!/usr/bin/expect -f
+
+if {$argc != 4 && $argc != 5} {
+    puts stderr "usage: root_from_user.exp <unix-user> <password> <user-session> <root-session> [attach-command]"
+    exit 2
+}
+
+set unix_user [lindex $argv 0]
+set password [lindex $argv 1]
+set user_session [lindex $argv 2]
+set root_session [lindex $argv 3]
+set timeout 30
+set nonce "[pid]_[clock clicks]"
+
+set attach_command "gx attach $user_session"
+if {$argc == 5} { set attach_command [lindex $argv 4] }
+spawn -noecho su - $unix_user -c "GX_OFFLINE=1 GX_NO_UPDATE_CHECK=1 $attach_command"
+set prompt_deadline [expr {[clock seconds] + 30}]
+expect {
+    -timeout 1
+    -re {[#$] } {}
+    timeout {
+        if {[clock seconds] >= $prompt_deadline} { error "interactive shell prompt was not displayed" }
+        send -- "\r"
+        exp_continue
+    }
+    eof { error "attach exited before shell prompt" }
+}
+send -- "gx root\r"
+expect {
+    -re {(?i)password[^:]*:} {
+        send -- "$password\r"
+    }
+    timeout {
+        puts stderr "password prompt was not displayed while switching from $user_session"
+        exit 1
+    }
+    eof {
+        puts stderr "gx root exited before password prompt inside $user_session"
+        exit 1
+    }
+}
+
+expect {
+    -re {root@[^\r\n]*# } {}
+    timeout {
+        puts stderr "root shell prompt was not displayed after sudo in $root_session"
+        exit 1
+    }
+    eof {
+        puts stderr "root attach ended before shell prompt in $root_session"
+        exit 1
+    }
+}
+
+send -- "printf '__GX_READY_${nonce}__:%s:%s\\n' \"\$(id -u)\" \"\$ZMX_SESSION\"\r"
+expect {
+    -exact "__GX_READY_${nonce}__:0:$root_session" {}
+    timeout {
+        puts stderr "root session $root_session was not observed after switching from $user_session"
+        exit 1
+    }
+    eof {
+        puts stderr "root attach ended before identity check"
+        exit 1
+    }
+}
+
+send -- "\x1c"
+expect {
+    eof {}
+    timeout {
+        puts stderr "zmx client did not detach from $root_session"
+        exit 1
+    }
+}
