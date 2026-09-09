@@ -1,0 +1,6 @@
+/gx
+/dist/
+/bin/
+/.idea/
+*.test
+coverage.out

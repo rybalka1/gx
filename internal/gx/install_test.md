@@ -1,0 +1,36 @@
+# install_test.go
+
+## Назначение
+
+`install_test.go` проверяет lifecycle `Companion`: verified install, ownership protection, managed publication/migration и local/remote session commands.
+
+## Защищаемые контракты
+
+`TestRemoteInstallUsesCacheAndInstaller` фиксирует cache-first remote publication. `TestInstallRefusesUnmanagedZMXWithoutForce` не допускает overwrite foreign install. `TestInstallRollsBackWhenPublishedBinaryFails` проверяет rollback. `TestUninstallRefusesReplacedManagedBinary` и `TestOwnershipEmptyForOrphanStateAndBrokenWrapper` защищают user replacement.
+
+`TestConfigureRequiresBinary`, `TestConfigureMigratesManagedV2Wrapper`, `TestConfigureRefusesForeignWrapper` фиксируют guarded wrapper lifecycle. `TestPublicationFailuresPreserveOriginals` воспроизводит failures до backup, между publish и при restore. `TestLifecycleLockExcludesOtherOperations` проверяет shared lock. `TestOwnershipRejectsModifiedWrapperWithMarker` и `TestUninstallPreservesBrokenUserSymlink` сохраняют user changes. `TestSessionCommandsAreLocalOrRemote` проверяет transport selection, `TestDoctorReportsManagedOwnership` — observable doctor state.
+
+`TestConfigureMigratesManagedV3Wrapper` проверяет успешную миграцию штатного v3 wrapper со старым двухполевым state, используя общий сценарий с v2.
+
+## Ключевые символы
+
+- Все `Test…` выше.
+- `containsCall` — проверяет recorded fakeRunner commands.
+
+## Входы, выходы и побочные эффекты
+
+Tests изолируют `HOME`, используют `t.TempDir`, local `httptest.Server`, test cache и `fakeRunner`. Реальные remote host, user binary и state не изменяются.
+
+## Инварианты и обработка ошибок
+
+Managed state SHA256 должен согласовываться с binary и exact wrapper digest. Failure после partial publish должен восстановить только затронутые исходные files и сохранить backup при failed restore. New lifecycle side effect обязан иметь test для happy path и ownership/error path.
+
+## Зависимости
+
+`Companion`, `AssetCache`, `Config`, `fakeRunner`, `testConfig`, `testZMXArchive` и filesystem/HTTP fixtures.
+
+## Проверка
+
+```sh
+go test ./internal/gx -run 'Test(RemoteInstall|Install|Uninstall|Ownership|Configure|SessionCommands|Doctor)'
+```

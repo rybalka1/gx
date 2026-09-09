@@ -1,0 +1,80 @@
+#!/usr/bin/expect -f
+# Старый daemon должен пережить замену binary, reattach, resize и history.
+set timeout 30
+set nonce "[pid]_[clock clicks]"
+set prefix {HOME=/home/alice XDG_CONFIG_HOME=/home/alice/.config GX_OFFLINE=1 GX_NO_UPDATE_CHECK=1 ZMX_DIR=/home/alice/gx-upgrade-run}
+proc user {command} {
+ global prefix
+ return [exec su - alice -c "$prefix $command" 2>@1]
+}
+proc attach {} {
+ global spawn_id spawn_out prefix
+ # su --pty передаёт SIGWINCH в controlling terminal дочерней session.
+ spawn -noecho su --pty - alice -c "$prefix gx attach old.live"
+ set deadline [expr {[clock seconds] + 30}]
+ expect {
+ -timeout 1
+ -re {[$] } {}
+ timeout {
+  if {[clock seconds] >= $deadline} { error "old session prompt missing" }
+  send -- "\r"
+  exp_continue
+ }
+ eof { error "old session exited" }
+}
+}
+proc detach {} {
+ global spawn_id
+ send -- "\x1c"
+ expect {
+ eof {}
+ timeout { error "old session detach failed" }
+}
+}
+exec su - alice -c {set -e; cp /opt/gx-test/zmx-0.7.1 "$HOME/.local/bin/zmx.bin.fixture"; mv -f "$HOME/.local/bin/zmx.bin.fixture" "$HOME/.local/bin/zmx.bin"; printf '0.7.1 %s %s\n' "$(sha256sum "$HOME/.local/bin/zmx.bin" | cut -d ' ' -f 1)" "$(sha256sum "$HOME/.local/bin/zmx" | cut -d ' ' -f 1)" > "$HOME/.local/state/gx/managed-zmx"}
+if {![string match *0.7.1* [user {"$HOME/.local/bin/zmx" version}]]} { error "old fixture version wrong" }
+attach
+send -- "printf 'GX_HISTORY_%s\\n' '$nonce'\r"
+expect {
+ -exact "GX_HISTORY_$nonce" {}
+ timeout { error "history marker missing" }
+}
+detach
+set before [user {"$HOME/.local/bin/zmx" list}]
+if {![regexp {pid=([0-9]+)} $before -> before_pid]} { error "old daemon pid missing" }
+set upgraded [user {gx upgrade}]
+if {![string match {*previous code*} $upgraded]} { error "upgrade notice missing" }
+if {![string match *0.8.1* [user {"$HOME/.local/bin/zmx" version}]]} { error "upgrade version wrong" }
+set after [user {"$HOME/.local/bin/zmx" list}]
+if {![regexp {pid=([0-9]+)} $after -> after_pid] || $before_pid != $after_pid} { error "upgrade replaced live daemon" }
+if {![string match "*GX_HISTORY_$nonce*" [user {"$HOME/.local/bin/zmx" history old.live}]]} { error "history lost across upgrade" }
+# Устанавливаем hook после старта daemon; старое окружение session не маскирует sourcing.
+user {gx configure --shell bash --env-hook}
+attach
+set slave $spawn_out(slave,name)
+exec stty rows 37 columns 109 < $slave
+send -- "for gx_attempt in 1 2 3 4 5; do test \"\$(stty size)\" = '37 109' && break; sleep 1; done; printf 'GX_SIZE_%s:%s\\n' '$nonce' \"\$(stty size)\"; if test \"\$(stty size)\" = '37 109'; then printf 'GX_RESIZE_%s_OK\\n' '$nonce'; fi\r"
+expect {
+ -exact "GX_RESIZE_${nonce}_OK" {}
+ timeout { error "resize did not reach old daemon" }
+}
+send -- "source \"\$HOME/.bashrc\"; _gx_env_prompt; _gx_env_prompt; if test \"\$_gx_env_failed\" = 1; then printf 'GX_OLD_HOOK_%s_OK\\n' '$nonce'; fi\r"
+expect {
+ -exact "GX_OLD_HOOK_${nonce}_OK" {}
+ timeout { error "old daemon hook did not disable after error" }
+}
+send -- "printf 'GX_REATTACH_%s:%s\\n' '$nonce' \"\$ZMX_SESSION\"\r"
+expect {
+ -exact "GX_REATTACH_${nonce}:old.live" {}
+ timeout { error "live reattach command failed" }
+}
+detach
+user {gx configure --shell bash --remove-env-hook}
+user {gx configure --shell zsh --env-hook}
+user {env ZMX_SESSION=old.live zsh -fic 'source "$HOME/.zshrc"; _gx_env_prompt; test "$_gx_env_failed" = 1 || exit 12; _gx_env_prompt; test "$_gx_env_failed" = 1'}
+user {gx configure --shell zsh --remove-env-hook}
+user {gx configure --shell fish --env-hook}
+user {env ZMX_SESSION=old.live fish -ic 'source "$HOME/.config/fish/conf.d/gx-env.fish"; _gx_env_prompt; test "$_gx_env_failed" = 1; or exit 12; _gx_env_prompt; test "$_gx_env_failed" = 1'}
+user {gx configure --shell fish --remove-env-hook}
+user {"$HOME/.local/bin/zmx" kill old.live}
+puts "gx live upgrade/reattach/resize/history integration: PASS"
