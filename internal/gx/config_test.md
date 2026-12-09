@@ -6,7 +6,7 @@
 
 ## Защищаемые контракты
 
-`TestDefaultConfigUsesPinnedGitHubRelease` проверяет version `0.8.1`, полный набор supported platforms и exact official GitHub Releases URL, archive SHA256 и binary SHA256 каждого asset. Тест не допускает тихую подмену metadata на `latest`, иной host или непроверяемый checksum.
+`TestDefaultConfigUsesPinnedGitHubRelease` проверяет version `1.0.2`, полный набор supported platforms и exact official GitHub Releases URL, archive SHA256 и binary SHA256 каждого asset. Тест не допускает тихую подмену metadata на `latest`, иной host или непроверяемый checksum.
 
 ## Ключевые символы
 

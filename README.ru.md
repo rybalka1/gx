@@ -12,7 +12,7 @@ gx управляет только жизненным циклом zmx и точ
 
 ## Установка
 
-Компилятор и исходники не нужны. Готовые бинарники `gx` публикуются в [GitHub Releases](https://github.com/rybalka1/gx/releases): [v0.1.8](https://github.com/rybalka1/gx/releases/tag/v0.1.8). Скачайте **два файла** для своего компьютера — сам binary и рядом лежащий `.sha256`.
+Компилятор и исходники не нужны. Готовые бинарники `gx` публикуются в [GitHub Releases](https://github.com/rybalka1/gx/releases): [v0.1.9](https://github.com/rybalka1/gx/releases/tag/v0.1.9). Скачайте **два файла** для своего компьютера — сам binary и рядом лежащий `.sha256`.
 
 | Компьютер | Бинарь | Файл суммы |
 |-----------|--------|------------|
@@ -140,7 +140,7 @@ gx root --host server --no-auto-install
 
 Не запускайте `sudo zmx attach`: так появляется отдельный namespace сокетов от имени root.
 
-Для автоматического выбора gx читает `ZMX_SESSION_PREFIX` на целевом хосте и ищет первый свободный номер по полному имени. Например, при prefix `p.` после `p.z.user.1` выбирается `p.z.user.2`, а upstream получает логическое `z.user.2`. Правило общее для user/root; локальное окружение не подменяет удалённое.
+Для автоматического выбора gx читает `ZMX_SESSION_PREFIX` на целевом хосте и ищет первый свободный номер по полному имени. Например, при prefix `p.` после `p.z.user.1` выбирается `p.z.user.2`, а zmx получает логическое `z.user.2` и сам добавляет prefix. Если gx уже работает внутри сессии, этот вызов очищает `ZMX_SESSION_PREFIX` только у короткого процесса zmx, чтобы при переключении prefix не добавился второй раз. Правило общее для user/root; локальное окружение не подменяет удалённое.
 
 ## Жизненный цикл
 
@@ -181,18 +181,18 @@ gx берёт только официальный pinned-архив GitHub Relea
 Обычная установка zmx — команда `gx install`. Ручная сверка ниже не нужна, чтобы пользоваться gx; это независимая проверка pinned linux/x86_64 (остальные платформы — в `internal/gx/config.go`):
 
 ~~~sh
-curl -fsSL -O https://github.com/neurosnap/zmx/releases/download/v0.8.1/zmx-0.8.1-linux-x86_64.tar.gz
-curl -fsSL -O https://github.com/neurosnap/zmx/releases/download/v0.8.1/zmx-0.8.1-linux-x86_64.tar.gz.sha256
+curl -fsSL -O https://github.com/neurosnap/zmx/releases/download/v1.0.2/zmx-1.0.2-linux-x86_64.tar.gz
+curl -fsSL -O https://github.com/neurosnap/zmx/releases/download/v1.0.2/zmx-1.0.2-linux-x86_64.tar.gz.sha256
 
 # *.tar.gz.sha256 хранит digest архива; второй field — путь из сборки, его игнорируют
-test "$(sha256sum zmx-0.8.1-linux-x86_64.tar.gz | awk '{print $1}')" = "$(awk '{print $1}' zmx-0.8.1-linux-x86_64.tar.gz.sha256)"
-# archive digest: dfd75720b942466f28870731cc86dbc07afa72fb8f3bd5eeb4ff707e4eecebe8
+test "$(sha256sum zmx-1.0.2-linux-x86_64.tar.gz | awk '{print $1}')" = "$(awk '{print $1}' zmx-1.0.2-linux-x86_64.tar.gz.sha256)"
+# archive digest: 2b749b04da1f09a60d08b296b0cb530408f45673bd1e26d6c004b7d96d36f4dd
 
-tar -xzf zmx-0.8.1-linux-x86_64.tar.gz zmx
-printf '%s  zmx\n' 48839299cb8bd0aaf1038219541290db19442f354c8fc3cd86ffc28f8aa33816 | sha256sum -c -
+tar -xzf zmx-1.0.2-linux-x86_64.tar.gz zmx
+printf '%s  zmx\n' 00d12fdda6eff5874687f25c349c5d424f21138002ceaf5bf7018371b50840db | sha256sum -c -
 ~~~
 
-`gx install` выполняет ту же сверку обоих digest автоматически. Обновление заменяет только client binary: уже работающие daemons продолжают исполнять прежний код. Завершите важные sessions явно, когда будете готовы перейти на новую версию.
+`gx install` выполняет ту же сверку обоих digest автоматически. `zmx 1.x` требует совпадения версий client и daemon, поэтому `gx upgrade` откажется заменить binary при живых sessions. Сначала завершите sessions, затем повторите upgrade.
 
 Wrapper использует explicit `ZMX_DIR`, иначе `$ZMX_HOME/.local/state/zmx/run` (`ZMX_HOME` по умолчанию равен user home). Для default directory применяется `ZMX_DIR_MODE`, по умолчанию `0750`; допустимы три восьмеричные цифры или четыре с начальным нулём. Некорректное значение отклоняется до изменения прав. Права explicit `ZMX_DIR` gx не меняет.
 
@@ -217,13 +217,13 @@ Managed alias должен быть буквальным именем, без wi
 ~~~sh
 gx cache path
 gx cache prefetch
-gx cache clear [--keep 0.8.1]
+gx cache clear [--keep 1.0.2]
 gx guide
 gx guide ssh
 gx --guide команды
 ~~~
 
-`GX_OFFLINE=1` разрешает попадание в уже проверенный кэш и отклоняет промах без HTTP. Русский guide соответствует pinned zmx 0.8.1.
+`GX_OFFLINE=1` разрешает попадание в уже проверенный кэш и отклоняет промах без HTTP. Русский guide соответствует pinned zmx 1.0.2.
 
 Changelog, текущий deployment, результаты smoke-проверок и открытые пункты ведутся в Work-карточке проекта вне repository.
 

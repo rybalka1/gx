@@ -29,11 +29,11 @@ func TestRemoteInstallUsesCacheAndInstaller(t *testing.T) {
 	runner := &fakeRunner{outputs: map[string]string{
 		remoteShellKey("server", ownershipScript()):                "empty\n",
 		remoteShellKey("server", "uname -s && uname -m"):           "Linux\nx86_64\n",
-		remoteShellKey("server", `"$HOME/.local/bin/zmx" version`): "zmx\t\t0.8.1\n",
+		remoteShellKey("server", `"$HOME/.local/bin/zmx" version`): "zmx\t\t1.0.2\n",
 	}}
 	runner.outputFunc = func(key string) (string, error) {
-		if strings.Contains(key, `.zmx-0.8.1-`) && strings.Contains(key, `version`) {
-			return "zmx\t\t0.8.1\n", nil
+		if strings.Contains(key, `.zmx-1.0.2-`) && strings.Contains(key, `version`) {
+			return "zmx\t\t1.0.2\n", nil
 		}
 		return "", nil
 	}
@@ -52,8 +52,31 @@ func TestRemoteInstallUsesCacheAndInstaller(t *testing.T) {
 	if !containsCall(runner.calls, "mkdir -p") || !containsCall(runner.calls, wrapperMarker) {
 		t.Fatalf("missing install scripts: %v", runner.calls)
 	}
-	if !strings.Contains(stdout.String(), "installed zmx 0.8.1") {
+	if !strings.Contains(stdout.String(), "installed zmx 1.0.2") {
 		t.Fatalf("stdout = %q", stdout.String())
+	}
+}
+
+func TestInstallRefusesVersionChangingUpgradeWithLiveSessions(t *testing.T) {
+	runner := &fakeRunner{outputs: map[string]string{
+		remoteShellKey("server", ownershipScript()):                     "managed\n",
+		remoteShellKey("server", `"$HOME/.local/bin/zmx" version`):      "zmx\t\t0.7.1\n",
+		remoteShellKey("server", `"$HOME/.local/bin/zmx" list --short`): "old.live\n",
+	}}
+	cfg := testConfig()
+	cfg.ZMXVersion = "1.0.2"
+	cache, _ := NewAssetCache(t.TempDir(), nil, true)
+	companion, err := NewCompanion(runner, cfg, cache, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = companion.Install(context.Background(), "server", true)
+	if err == nil || !strings.Contains(err.Error(), "live zmx sessions") || !strings.Contains(err.Error(), "old.live") {
+		t.Fatalf("error = %v", err)
+	}
+	if runner.hasRunPrefix("scp\x00") {
+		t.Fatalf("live sessions allowed binary replacement: %v", runner.runs)
 	}
 }
 
@@ -96,6 +119,72 @@ func TestSessionCommandsAreLocalOrRemote(t *testing.T) {
 	}
 }
 
+func TestAttachInsidePrefixedSessionClearsPrefixForSwitch(t *testing.T) {
+	t.Setenv("ZMX_SESSION", "p.z.user.1")
+	t.Setenv("ZMX_SESSION_PREFIX", "p.")
+	runner := &fakeRunner{}
+	cache, _ := NewAssetCache(t.TempDir(), nil, true)
+	companion, err := NewCompanion(runner, testConfig(), cache, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := companion.Attach(t.Context(), SessionTarget{Session: "z.root.1"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	want := commandKey("env", "ZMX_SESSION_PREFIX=", filepath.Join(companion.home, ".local", "bin", "zmx"), "attach", "z.root.1")
+	if !runner.hasRun(want) {
+		t.Fatalf("switch command = %v, want %q", runner.runs, want)
+	}
+}
+
+func TestAttachKeepsPrefixOnInitialClient(t *testing.T) {
+	t.Setenv("ZMX_SESSION", "")
+	t.Setenv("ZMX_SESSION_PREFIX", "p.")
+	runner := &fakeRunner{}
+	cache, _ := NewAssetCache(t.TempDir(), nil, true)
+	companion, err := NewCompanion(runner, testConfig(), cache, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := companion.Attach(t.Context(), SessionTarget{Session: "z.user.2"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	want := commandKey(filepath.Join(companion.home, ".local", "bin", "zmx"), "attach", "z.user.2")
+	if !runner.hasRun(want) {
+		t.Fatalf("initial attach = %v, want %q", runner.runs, want)
+	}
+}
+
+func TestRemoteAttachUsesTargetPrefixNotLocalPrefix(t *testing.T) {
+	t.Setenv("ZMX_SESSION", "local.z.user.1")
+	t.Setenv("ZMX_SESSION_PREFIX", "local.")
+	runner := &fakeRunner{}
+	cache, _ := NewAssetCache(t.TempDir(), nil, true)
+	companion, err := NewCompanion(runner, testConfig(), cache, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := companion.Attach(t.Context(), SessionTarget{Host: "server", Session: "z.root.1"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(runner.runs) != 1 {
+		t.Fatalf("runs = %v", runner.runs)
+	}
+	script := runner.runs[0]
+	for _, want := range []string{
+		`if test -n "${ZMX_SESSION:-}" && test -n "${ZMX_SESSION_PREFIX:-}"; then export ZMX_SESSION_PREFIX=; fi`,
+		`z.root.1`,
+		`exec "$HOME/.local/bin/zmx" attach "$gx_attach_session"`,
+	} {
+		if !strings.Contains(script, want) {
+			t.Fatalf("remote attach missing %q: %s", want, script)
+		}
+	}
+	if strings.Contains(script, "local.") {
+		t.Fatalf("remote attach baked local prefix: %s", script)
+	}
+}
+
 func TestInstallRollsBackWhenPublishedBinaryFails(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -118,7 +207,7 @@ func TestInstallRollsBackWhenPublishedBinaryFails(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(stateDir, "managed-zmx"), []byte("old\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	newBinary := []byte("#!/bin/sh\ncase \"$0\" in *.tmp) printf 'zmx\\t\\t0.8.1\\n' ;; *) exit 1 ;; esac\n")
+	newBinary := []byte("#!/bin/sh\ncase \"$0\" in *.tmp) printf 'zmx\\t\\t1.0.2\\n' ;; *) exit 1 ;; esac\n")
 	archive := testZMXArchive(t, newBinary)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(archive) }))
 	defer server.Close()
@@ -420,7 +509,7 @@ command mv "$@"
 }
 mkdir() { if test "$gx_failure" = mkdir; then return 1; fi; command mkdir "$@"; }
 `
-			cmd := exec.Command("sh", "-c", prefix+publishScript(".zmx-test.tmp", "0.8.1", "digest"))
+			cmd := exec.Command("sh", "-c", prefix+publishScript(".zmx-test.tmp", "1.0.2", "digest"))
 			cmd.Env = append(os.Environ(), "HOME="+home)
 			out, err := cmd.CombinedOutput()
 			if err == nil {
@@ -472,7 +561,7 @@ func TestOwnershipRejectsModifiedWrapperWithMarker(t *testing.T) {
 		binary, _ := os.ReadFile(wrapper + ".bin")
 		state := filepath.Join(home, ".local/state/gx/managed-zmx")
 		os.MkdirAll(filepath.Dir(state), 0750)
-		os.WriteFile(state, []byte("0.8.1 "+testSHA256(binary)+"\n"), 0600)
+		os.WriteFile(state, []byte("1.0.2 "+testSHA256(binary)+"\n"), 0600)
 		os.WriteFile(wrapper, []byte(old+"# user change\n"), 0755)
 		c, _ := NewCompanion(OSRunner{}, DefaultConfig(), nil, nil, nil)
 		if err := c.Configure(t.Context(), ""); err == nil {

@@ -6,7 +6,7 @@
 
 ## Реализованное поведение
 
-`DefaultConfig` возвращает version `0.8.1` и map официальных GitHub Releases URLs с SHA256 archive и SHA256 извлечённого `zmx` для Linux `x86_64`/`aarch64` и macOS `x86_64`/`aarch64`. Archive SHA256 совпадает с соседним GitHub asset `*.tar.gz.sha256`; binary SHA256 закреплён в source и не читается с GitHub в runtime.
+`DefaultConfig` возвращает version `1.0.2` и map официальных GitHub Releases URLs с SHA256 archive и SHA256 извлечённого `zmx` для Linux `x86_64`/`aarch64` и macOS `x86_64`/`aarch64`. Archive SHA256 совпадает с соседним GitHub asset `*.tar.gz.sha256`; binary SHA256 закреплён в source и не читается с GitHub в runtime.
 
 ## Ключевые символы
 

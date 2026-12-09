@@ -16,7 +16,7 @@ uid: eybqdx5WJdOMEX5bJWWEY
 ## Технологии
 
 - Go module `github.com/rybalka1/gx`, language version 1.27, только standard library.
-- Pinned upstream `zmx 0.8.1`; официальные GitHub Releases assets и GitHub Releases API через `net/http`. Готовые binaries самого `gx` собирает GitHub Actions и публикует GitHub Release; их provenance не смешивается с pinned `zmx`.
+- Pinned upstream `zmx 1.0.2`; официальные GitHub Releases assets и GitHub Releases API через `net/http`. Готовые binaries самого `gx` собирает GitHub Actions и публикует GitHub Release; их provenance не смешивается с pinned `zmx`.
 - Системные OpenSSH `ssh`/`scp`, POSIX `sh`, Unix filesystem operations и portable POSIX `mkdir` locks.
 - `sudo`, Linux `getent`, macOS `dscl`.
 - Markdown-справка через `go:embed`.

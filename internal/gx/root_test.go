@@ -244,11 +244,11 @@ func TestRootAutoInstallsMissingZMXAndRetriesOnce(t *testing.T) {
 			runner := &fakeRunner{outputs: map[string]string{}}
 			if host == "" {
 				runner.outputs[commandKey("sh", "-lc", ownershipScript())] = "empty\n"
-				runner.outputs[commandKey("sh", "-lc", `"$HOME/.local/bin/zmx" version`)] = "zmx\t\t0.8.1\n"
+				runner.outputs[commandKey("sh", "-lc", `"$HOME/.local/bin/zmx" version`)] = "zmx\t\t1.0.2\n"
 			} else {
 				runner.outputs[remoteShellKey(host, ownershipScript())] = "empty\n"
 				runner.outputs[remoteShellKey(host, "uname -s && uname -m")] = "Linux\nx86_64\n"
-				runner.outputs[remoteShellKey(host, `"$HOME/.local/bin/zmx" version`)] = "zmx\t\t0.8.1\n"
+				runner.outputs[remoteShellKey(host, `"$HOME/.local/bin/zmx" version`)] = "zmx\t\t1.0.2\n"
 			}
 			runner.outputFunc = func(key string) (string, error) {
 				if strings.Contains(key, "list --short") {
@@ -258,8 +258,8 @@ func TestRootAutoInstallsMissingZMXAndRetriesOnce(t *testing.T) {
 					}
 					return "\n", nil
 				}
-				if strings.Contains(key, `.zmx-0.8.1-`) && strings.Contains(key, "version") {
-					return "zmx\t\t0.8.1\n", nil
+				if strings.Contains(key, `.zmx-1.0.2-`) && strings.Contains(key, "version") {
+					return "zmx\t\t1.0.2\n", nil
 				}
 				return "", nil
 			}
@@ -280,7 +280,7 @@ func TestRootAutoInstallsMissingZMXAndRetriesOnce(t *testing.T) {
 			if listAttempts != 2 {
 				t.Fatalf("list attempts = %d, want 2", listAttempts)
 			}
-			if !strings.Contains(stdout.String(), "installed zmx 0.8.1") {
+			if !strings.Contains(stdout.String(), "installed zmx 1.0.2") {
 				t.Fatalf("stdout = %q", stdout.String())
 			}
 			wantMessage := "gx: zmx is missing locally; installing pinned zmx"

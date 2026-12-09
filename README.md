@@ -89,7 +89,7 @@ gx host edit server --port 2222 --identity ~/.ssh/id_ed25519
 gx host remove server --yes
 ```
 
-`gx` verifies the pinned official zmx archive and extracted binary before installation. It preserves user-modified managed files, sessions, sockets, logs, and data directories.
+`gx` verifies the pinned official zmx archive and extracted binary before installation. It preserves user-modified managed files, sessions, sockets, logs, and data directories. `zmx 1.x` requires the client and daemon to be the same version, so `gx upgrade` refuses to replace the binary while live sessions exist. Close those sessions, then run the upgrade again.
 
 ## Contributing
 

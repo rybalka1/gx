@@ -66,6 +66,9 @@ func (c *Companion) Install(ctx context.Context, host string, force bool) (resul
 	if ownership == "unmanaged" && !force {
 		return errors.New("refusing to replace unmanaged zmx files; use install --force")
 	}
+	if err := c.ensureNoLiveSessionsBeforeVersionChange(ctx, installer); err != nil {
+		return err
+	}
 	platform, err := installer.Platform(ctx)
 	if err != nil {
 		return err
@@ -123,8 +126,23 @@ func (c *Companion) Install(ctx context.Context, host string, force bool) (resul
 	if version.Version != c.cfg.ZMXVersion {
 		return fmt.Errorf("installed zmx version is %s, want %s", version.Version, c.cfg.ZMXVersion)
 	}
-	fmt.Fprintln(c.stdout, "Live session daemons keep their previous code; reattach does not update them. Close sessions explicitly when ready.")
 	fmt.Fprintf(c.stdout, "installed zmx %s (%s/%s)%s\n", c.cfg.ZMXVersion, platform.OS, platform.Arch, targetSuffix(host))
+	return nil
+}
+
+func (c *Companion) ensureNoLiveSessionsBeforeVersionChange(ctx context.Context, installer Installer) error {
+	installed, err := c.version(ctx, installer)
+	if err != nil || installed.Version == c.cfg.ZMXVersion {
+		return nil
+	}
+	out, err := installer.Output(ctx, `"$HOME/.local/bin/zmx" list --short`)
+	if err != nil {
+		return fmt.Errorf("list zmx sessions before version change: %w", err)
+	}
+	names := nonEmptyLines(string(out))
+	if len(names) > 0 {
+		return fmt.Errorf("refusing to replace zmx %s while live zmx sessions exist: %s; close them before installing zmx %s", installed.Version, strings.Join(names, ", "), c.cfg.ZMXVersion)
+	}
 	return nil
 }
 
@@ -358,6 +376,24 @@ func (c *Companion) attachInteractive(ctx context.Context, target SessionTarget,
 	return err
 }
 
+// localZMXAttach выбирает, как запустить локальный zmx attach.
+// Долгоживущий client сохраняет ZMX_SESSION_PREFIX: daemon и shell сессии наследуют его.
+// Вызов из уже открытой session передаёт логическое имя и очищает prefix только у этого
+// процесса. Иначе zmx 1.0.2 при switch снова вызовет getSeshName и удвоит prefix.
+func localZMXAttach(home string, target SessionTarget, command []string) (string, []string) {
+	binary := filepath.Join(home, ".local", "bin", "zmx")
+	args := []string{"attach"}
+	if target.Labels != "" {
+		args = append(args, "--labels", target.Labels)
+	}
+	args = append(args, target.Session)
+	args = append(args, command...)
+	if os.Getenv("ZMX_SESSION") != "" && os.Getenv("ZMX_SESSION_PREFIX") != "" {
+		return "env", append([]string{"ZMX_SESSION_PREFIX=", binary}, args...)
+	}
+	return binary, args
+}
+
 func (c *Companion) attach(ctx context.Context, target SessionTarget, command []string, captureMissing bool) error {
 	if target.Session == "" {
 		return errors.New("session cannot be empty")
@@ -368,13 +404,8 @@ func (c *Companion) attach(ctx context.Context, target SessionTarget, command []
 				return fmt.Errorf("prepare session switch: %w", err)
 			}
 		}
-		args := []string{"attach"}
-		if target.Labels != "" {
-			args = append(args, "--labels", target.Labels)
-		}
-		args = append(args, target.Session)
-		args = append(args, command...)
-		if err := c.runner.Run(ctx, filepath.Join(c.home, ".local", "bin", "zmx"), args...); err != nil {
+		name, args := localZMXAttach(c.home, target, command)
+		if err := c.runner.Run(ctx, name, args...); err != nil {
 			return fmt.Errorf("attach locally: %w", err)
 		}
 		return nil
@@ -382,11 +413,11 @@ func (c *Companion) attach(ctx context.Context, target SessionTarget, command []
 	marker := c.missingMarker()
 	script := `if test -x "$HOME/.local/bin/zmx" && test -x "$HOME/.local/bin/zmx.bin"; then `
 	script += prepareSwitchScript(target, command) + "; "
-	script += `exec "$HOME/.local/bin/zmx" attach `
+	script += "gx_attach_session=" + shellQuote(target.Session) + `; if test -n "${ZMX_SESSION:-}" && test -n "${ZMX_SESSION_PREFIX:-}"; then export ZMX_SESSION_PREFIX=; fi; exec "$HOME/.local/bin/zmx" attach `
 	if target.Labels != "" {
 		script += "--labels " + shellQuote(target.Labels) + " "
 	}
-	script += shellQuote(target.Session)
+	script += `"$gx_attach_session"`
 	for _, arg := range command {
 		script += " " + shellQuote(arg)
 	}

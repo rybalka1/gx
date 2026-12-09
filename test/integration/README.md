@@ -2,7 +2,7 @@
 
 ## Назначение
 
-Docker harness проверяет реальный `gx` и pinned `zmx 0.8.1` в Ubuntu 24.04 с PTY, `sudo` и OpenSSH, не используя host sessions, SSH config или passwords.
+Docker harness проверяет реальный `gx` и pinned `zmx 1.0.2` в Ubuntu 24.04 с PTY, `sudo` и OpenSSH, не используя host sessions, SSH config или passwords.
 
 ## Покрываемое поведение
 
@@ -15,11 +15,11 @@ Docker harness проверяет реальный `gx` и pinned `zmx 0.8.1` в
 - enable, повторное включение, удаление и prompt-time обновление Bash/Zsh/Fish hooks, включая отключение повторных failed `print-env` calls.
 - сохранение чужих Zsh/Fish prompt callbacks, exit status и tracked variables; Fish completion после пустого аргумента;
 - обычный attach, reattach и внутренний switch с labels/command; ошибка labels оставляет терминал в исходной session;
-- обновление `0.7.1 → 0.8.1` с живым daemon: неизменный PID, history, новая команда после reattach, resize и отключение повторных ошибок hooks всех трёх shells.
+- обновление `0.7.1 → 1.0.2`: отказ при живом daemon без изменения history, успешная замена client binary после завершения session, затем на новой session `1.0.2` resize, reattach и отключение hook после ошибки `print-env`.
 
 Image содержит только одноразовый test key и password `gxpass`. Нужный Ubuntu asset загружается командой `gx install` при сборке: проверяются pinned SHA256 archive и извлечённого `zmx`. Дальше user installs идут offline из скопированного verified cache.
 
-Для upgrade отдельно загружается официальный fixture `0.7.1` с закреплёнными SHA256 archive и binary. В тестовом home он публикуется через rename, чтобы не перезаписывать inode работающего binary. Production pin остаётся `0.8.1`. Проверка resize использует `su --pty`, передающий изменение размера controlling terminal дочерней session.
+Для upgrade отдельно загружается официальный fixture `0.7.1` с закреплёнными SHA256 archive и binary. В тестовом home он публикуется через rename, чтобы не перезаписывать inode работающего binary. Production pin остаётся `1.0.2`. `zmx 1.x` требует совпадения client и daemon, поэтому harness проверяет безопасный отказ до остановки старой session. Resize, reattach и backoff hook проверяются уже на новой session после успешного upgrade.
 
 Dockerfile и CI используют общий `setup.sh`. В CI Ubuntu 24.04 запускает harness непосредственно с artifact текущей build job, без Docker-in-Docker. В Docker builder используется Go 1.27.1. Эти сценарии подтверждают Linux/amd64 runtime; cross-build macOS не заменяет проверку на настоящем macOS.
 

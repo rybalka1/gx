@@ -6,7 +6,7 @@
 
 ## Реализованное поведение
 
-`ResolveSession` принимает SSH host и optional explicit session; при пропущенной session оставляет имя пустым для automatic selection. `Companion.User` сохраняет одно-SSH fast path для explicit remote session, а local либо auto-named flow сначала получает short names, effective remote `ZMX_SESSION_PREFIX` и current session, затем запускает прямой interactive attach. `nextNumberedSession` выбирает первый свободный full `<prefix>N`, включая gaps; upstream получает logical name без повторного prefix.
+`ResolveSession` принимает SSH host и optional explicit session; при пропущенной session оставляет имя пустым для automatic selection. `Companion.User` сохраняет одно-SSH fast path для explicit remote session, а local либо auto-named flow сначала получает short names, effective remote `ZMX_SESSION_PREFIX` и current session, затем запускает прямой interactive attach. `nextNumberedSession` выбирает первый свободный full `<prefix>N`, включая gaps. В `SessionTarget` остаётся logical name. Долгоживущий attach передаёт его zmx вместе с prefix; вызов из уже открытой session очищает prefix только у короткого процесса zmx.
 
 `validateHost` запрещает empty host, prefix `-`, whitespace, control characters и `:`; последний случай направляет пользователя к OpenSSH Host alias вместо SCP-style address. Explicit session trim-ится и передаётся буквально.
 

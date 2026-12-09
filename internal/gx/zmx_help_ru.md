@@ -4,9 +4,9 @@ title: 'zmx_help_ru'
 ---
 # zmx: русская справка
 
-Перевод актуален для `zmx 0.8.1`, закреплённого в этой версии `gx`. Установка самого `gx` без компилятора описана в `README.md` репозитория.
+Перевод актуален для `zmx 1.0.2`, закреплённого в этой версии `gx`. Установка самого `gx` без компилятора описана в `README.md` репозитория.
 
-Источники: официальный сайт <https://zmx.sh/>, [changelog v0.8.1](https://github.com/neurosnap/zmx/blob/v0.8.1/CHANGELOG.md) и вывод `zmx 0.8.1 help`. Если сайт и бинарник расходятся, синтаксис установленного бинарника считается приоритетным.
+Источники: официальный сайт <https://zmx.sh/>, [changelog v1.0.2](https://github.com/neurosnap/zmx/blob/v1.0.2/CHANGELOG.md) и вывод `zmx 1.0.2 help`. Если сайт и бинарник расходятся, синтаксис установленного бинарника считается приоритетным.
 
 `zmx` сохраняет терминальные процессы и позволяет отключаться от shell-сессии, не завершая ее. После повторного подключения восстанавливаются экран, позиция курсора и история вывода. Окна, вкладки и панели остаются задачей терминального эмулятора или оконного менеджера.
 
@@ -36,10 +36,10 @@ zmx set <name> k=v ...                                 Установить labe
 zmx clear <name>                                       Удалить все labels сессии
 zmx print-env [-s] <name> [key]                        Вывести tracked environment лидера
 zmx kill <name>... [--force]                           Завершить сессии и клиентов
-zmx history <name> [--vt|--html]           Вывести scrollback
-zmx wait <name>...                         Дождаться detached-задач
-zmx tail <name>...                         Следить за выводом
-zmx completions <shell>                    Создать completion для shell
+zmx history <name> [--vt|--html] [--screen|--scrollback N]  Вывести scrollback
+zmx wait <name>...                                      Дождаться detached-задач
+zmx tail <name>...                                      Следить за выводом
+zmx completions <shell>                                 Создать completion для shell
 zmx version                                Версия, socket_dir и log_dir
 zmx help                                   Оригинальная английская справка
 ```
@@ -160,6 +160,13 @@ zmx history dev --vt
 zmx history dev --html
 ```
 
+`zmx 1.0.2` может выводить только активный экран или ограниченное число строк scrollback, что удобно для polling:
+
+```sh
+zmx history dev --screen
+zmx history dev --scrollback 512
+```
+
 Следить за новым выводом:
 
 ```sh
@@ -174,7 +181,7 @@ zmx ls --short
 zmx list | grep project=zmx
 ```
 
-В полном списке `zmx 0.8.1` показывает текущий `cwd`, который обновляется через OSC 7 от подключившегося клиента. Для фильтрации labels используйте обычный `grep`.
+В полном списке `zmx 1.0.2` показывает текущий `cwd`, который обновляется через OSC 7 от подключившегося клиента. Для фильтрации labels используйте обычный `grep`.
 
 ## Labels
 
@@ -219,7 +226,7 @@ Wrapper, установленный `gx`, задает стабильный `ZMX
 
 ## Обновление окружения клиентов
 
-При повторном attach значения, описывающие клиентское подключение (`SSH_AUTH_SOCK`, `DISPLAY`, terminal remote-control variables), могут устареть в уже работающей shell. `zmx 0.8.1` хранит environment лидирующего клиента; `print-env` выводит все переменные в формате `KEY=VALUE` или одну конкретную, а `-s` — POSIX-команды `export`/`unset`.
+При повторном attach значения, описывающие клиентское подключение (`SSH_AUTH_SOCK`, `DISPLAY`, terminal remote-control variables), могут устареть в уже работающей shell. `zmx 1.0.2` хранит environment лидирующего клиента; `print-env` выводит все переменные в формате `KEY=VALUE` или одну конкретную, а `-s` — POSIX-команды `export`/`unset`.
 
 ```sh
 zmx print-env .
@@ -400,7 +407,7 @@ Fish:
 zmx completions fish | source
 ```
 
-Также поддерживается Nushell (`nu`). При установке через Homebrew completions настраиваются формулой, но `gx` устанавливает только pinned официальный binary и не использует Homebrew.
+Также поддерживаются Nushell (`nu`) и Yash (`yash`). При установке через Homebrew completions настраиваются формулой, но `gx` устанавливает только pinned официальный binary и не использует Homebrew.
 
 Completion gx выводится отдельно и не меняет shell configuration. Во время TAB он использует local data, не запускает SSH и update check:
 
@@ -412,7 +419,7 @@ gx completions fish | source
 
 ## Известные ограничения
 
-- `gx upgrade` заменяет client binary. Уже живой daemon продолжает прежний код; reattach не обновляет daemon. Завершите важные sessions явно, когда будете готовы к новой версии.
+- `zmx 1.x` требует совпадения версий client и daemon. `gx upgrade` откажется заменить binary, пока есть live sessions; завершите их и повторите upgrade.
 - Вложенные сессии не поддерживаются: унаследованный `ZMX_SESSION` меняет семантику `attach`; используйте `env -u ZMX_SESSION` или `zmx run`.
 - После восстановления kitty keyboard mode некоторые программы, например `psql`, могут отображать escape sequences.
 - `zmx` не заменяет window manager, tabs, splits и layouts `tmux`.
@@ -465,7 +472,7 @@ gx root --host server 3
 
 Без номера выбирается первый свободный `z.root.N`; существующая session подключается без нового sudo. Из user-session gx создаёт bootstrap через `zmx run -d`, переключает terminal и ждёт attached client до 30 секунд. Только затем выполняется `sudo --preserve-env=ZMX_SESSION,ZMX_HOME,ZMX_DIR -i`. Отмена sudo завершает bootstrap. Пароль читается sudo через терминал, sockets принадлежат обычному пользователю. Root rc-файлы hooks не меняют.
 
-Для user/root auto naming gx читает `ZMX_SESSION_PREFIX` на целевом хосте. При prefix `p.` и существующей `p.z.user.1` следующая session — `p.z.user.2`; upstream получает логическое `z.user.2`. Локальный prefix не подменяет удалённый. `gx root 3` с этим prefix означает `p.z.root.3`.
+Для user/root auto naming gx читает `ZMX_SESSION_PREFIX` на целевом хосте. При prefix `p.` и существующей `p.z.user.1` следующая session — `p.z.user.2`; zmx получает логическое `z.user.2` и сам добавляет prefix. Если gx уже работает внутри сессии, этот вызов очищает `ZMX_SESSION_PREFIX` только у короткого процесса zmx, чтобы при переключении prefix не добавился второй раз. Локальный prefix не подменяет удалённый. `gx root 3` с этим prefix означает `p.z.root.3`.
 
 ## Диагностика gx
 

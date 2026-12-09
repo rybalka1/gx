@@ -6,7 +6,7 @@
 
 ## Защищаемые контракты
 
-`TestResolveSessionRejectsSSHOptionAsHost`, `TestResolveSessionRejectsSCPStyleHost` и `TestResolveSessionRejectsControlCharacterHost` не допускают `-`-options, colon syntax и control characters. `TestResolveSessionExplicit` проверяет literal host/session, а missing session остаётся пустой независимо от FQDN. `TestResolveSessionRejectsEmptySession` защищает trim validation. `TestNextNumberedSessionUsesFirstExactGap` проверяет независимые `z.user.`/`z.root.` prefixes и игнорирование похожих имён. `TestSessionSelectionUsesTargetPrefix` фиксирует remote effective prefix и передачу upstream logical name без duplicate prefix; `TestSwitchPreparesCommandAndStopsOnLabelFailure` защищает command/labels при internal switch.
+`TestResolveSessionRejectsSSHOptionAsHost`, `TestResolveSessionRejectsSCPStyleHost` и `TestResolveSessionRejectsControlCharacterHost` не допускают `-`-options, colon syntax и control characters. `TestResolveSessionExplicit` проверяет literal host/session, а missing session остаётся пустой независимо от FQDN. `TestResolveSessionRejectsEmptySession` защищает trim validation. `TestNextNumberedSessionUsesFirstExactGap` проверяет независимые `z.user.`/`z.root.` prefixes и игнорирование похожих имён. `TestSessionSelectionUsesTargetPrefix` фиксирует remote effective prefix: в script остаётся logical suffix целевого host, без локального prefix и без заранее склеенного full name. `TestSwitchPreparesCommandAndStopsOnLabelFailure` защищает command/labels при internal switch.
 
 ## Ключевые символы
 

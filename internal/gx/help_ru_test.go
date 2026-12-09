@@ -6,8 +6,8 @@ import (
 )
 
 func TestRussianManualMatchesPinnedZMXCommands(t *testing.T) {
-	if !strings.Contains(helpRU, "zmx 0.8.1") {
-		t.Fatal("Russian manual is not tied to pinned zmx 0.8.1")
+	if !strings.Contains(helpRU, "zmx 1.0.2") {
+		t.Fatal("Russian manual is not tied to pinned zmx 1.0.2")
 	}
 	commands := []string{
 		"zmx attach [--labels \"k=v ...\"] <name> [command...]",
@@ -22,7 +22,7 @@ func TestRussianManualMatchesPinnedZMXCommands(t *testing.T) {
 		"zmx clear <name>",
 		"zmx print-env [-s] <name> [key]",
 		"zmx kill <name>... [--force]",
-		"zmx history <name> [--vt|--html]",
+		"zmx history <name> [--vt|--html] [--screen|--scrollback N]",
 		"zmx wait <name>...",
 		"zmx tail <name>...",
 		"zmx completions <shell>",

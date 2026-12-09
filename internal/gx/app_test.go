@@ -172,7 +172,7 @@ func TestStatusPrintsLocalSnapshot(t *testing.T) {
 	if !strings.Contains(got, "gx: "+GXVersion) {
 		t.Fatalf("missing gx version: %q", got)
 	}
-	if !strings.Contains(got, "pinned zmx: 0.8.1") {
+	if !strings.Contains(got, "pinned zmx: 1.0.2") {
 		t.Fatalf("missing pinned zmx: %q", got)
 	}
 	if !strings.Contains(got, "cache: ") {
@@ -352,12 +352,12 @@ func TestAttachAutoInstallsMissingZMXAndRetriesOnce(t *testing.T) {
 		outputs: map[string]string{
 			remoteShellKey("server", ownershipScript()):                "empty\n",
 			remoteShellKey("server", "uname -s && uname -m"):           "Linux\nx86_64\n",
-			remoteShellKey("server", `"$HOME/.local/bin/zmx" version`): "zmx\t\t0.8.1\n",
+			remoteShellKey("server", `"$HOME/.local/bin/zmx" version`): "zmx\t\t1.0.2\n",
 		},
 	}
 	runner.outputFunc = func(key string) (string, error) {
-		if strings.Contains(key, `.zmx-0.8.1-`) && strings.Contains(key, `version`) {
-			return "zmx\t\t0.8.1\n", nil
+		if strings.Contains(key, `.zmx-1.0.2-`) && strings.Contains(key, `version`) {
+			return "zmx\t\t1.0.2\n", nil
 		}
 		return "", nil
 	}
@@ -621,7 +621,7 @@ func TestDoctorSessionsDispatch(t *testing.T) {
 		case strings.Contains(key, "print-env"):
 			return "KEY=value", nil
 		case strings.HasSuffix(key, " version"):
-			return "zmx 0.8.1", nil
+			return "zmx 1.0.2", nil
 		case strings.Contains(key, "echo unmanaged"):
 			return "managed", nil
 		default:

@@ -61,7 +61,7 @@ func TestConfigureHookLifecycleAndDryRun(t *testing.T) {
 			binary, _ := os.ReadFile(wrapper + ".bin")
 			state := filepath.Join(home, ".local/state/gx/managed-zmx")
 			os.MkdirAll(filepath.Dir(state), 0750)
-			os.WriteFile(state, []byte("0.8.1 "+testSHA256(binary)+"\n"), 0600)
+			os.WriteFile(state, []byte("1.0.2 "+testSHA256(binary)+"\n"), 0600)
 			path := filepath.Join(home, ".bashrc")
 			if shell == "zsh" {
 				path = filepath.Join(home, "zdot/.zshrc")

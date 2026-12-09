@@ -6,7 +6,7 @@
 
 ## Защищаемые контракты
 
-`TestRussianManualMatchesPinnedZMXCommands` требует explicit `zmx 0.8.1`, coverage актуальных команд, `--labels` и `print-env`. `TestRussianManualExplainsGXPrefixBoundary` запрещает устаревшее неявное сопоставление `gx d.runner` с `ZMX_SESSION_PREFIX`. `TestRussianHelpSections` проверяет aliases, включая `print-env` и `nested`, exact selected section, trailing newline и русскую error message для unknown section.
+`TestRussianManualMatchesPinnedZMXCommands` требует explicit `zmx 1.0.2`, coverage актуальных команд, `--labels` и `print-env`. `TestRussianManualExplainsGXPrefixBoundary` запрещает устаревшее неявное сопоставление `gx d.runner` с `ZMX_SESSION_PREFIX`. `TestRussianHelpSections` проверяет aliases, включая `print-env` и `nested`, exact selected section, trailing newline и русскую error message для unknown section.
 
 `TestRussianGuideCoversGXInterfaces` проверяет новые секции companion, исправленный shorthand и оговорку об атомарности labels.
 

@@ -23,7 +23,7 @@ Aliases `gx`, `root`, `doctor` и `list` открывают команды compa
 
 ## Инварианты и обработка ошибок
 
-Match section выполняется после lower-case и trim. Alias должен указывать на существующий заголовок `##`; неизвестный section возвращает русскую ошибку. Не изменяйте aliases или format headings manual без обновления tests. `print-env` и `nested` ведут к разделам изменений pinned `zmx 0.8.1`.
+Match section выполняется после lower-case и trim. Alias должен указывать на существующий заголовок `##`; неизвестный section возвращает русскую ошибку. Не изменяйте aliases или format headings manual без обновления tests. `print-env` и `nested` ведут к разделам изменений pinned `zmx 1.0.2`.
 
 ## Зависимости
 
