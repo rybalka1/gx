@@ -21,7 +21,7 @@ Image содержит только одноразовый test key и password 
 
 Для upgrade отдельно загружается официальный fixture `0.7.1` с закреплёнными SHA256 archive и binary. В тестовом home он публикуется через rename, чтобы не перезаписывать inode работающего binary. Production pin остаётся `1.0.2`. `zmx 1.x` требует совпадения client и daemon, поэтому harness проверяет безопасный отказ до остановки старой session. Resize, reattach и backoff hook проверяются уже на новой session после успешного upgrade.
 
-Dockerfile и CI используют общий `setup.sh`. В CI Ubuntu 24.04 запускает harness непосредственно с artifact текущей build job, без Docker-in-Docker. В Docker builder используется Go 1.27.1. Эти сценарии подтверждают Linux/amd64 runtime; cross-build macOS не заменяет проверку на настоящем macOS.
+Dockerfile и CI используют общий `setup.sh`. В CI Ubuntu 24.04 запускает harness непосредственно с artifact текущей build job, без Docker-in-Docker. В Docker builder и в CI используется Go 1.27.5. Эти сценарии подтверждают Linux/amd64 runtime; cross-build macOS не заменяет проверку на настоящем macOS.
 
 ## Запуск
 
